@@ -1,0 +1,80 @@
+[25-Apr-2025 07:11:09 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:11:09 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:11:13 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:11:13 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:14:36 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:14:36 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:20:13 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:20:13 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:26:04 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:26:04 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:31:00 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:31:00 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:31:04 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:31:04 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:34:17 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:34:17 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:47:33 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:47:33 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:47:37 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:47:37 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:47:55 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:47:55 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:48:03 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:48:03 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:48:05 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/../laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:48:05 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/../laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:48:52 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/./laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:48:52 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/./laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:48:55 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/./laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:48:55 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/./laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:50:35 UTC] PHP Warning:  require(/home/smartjasa/public_html/public/./laravel/vendor/autoload.php): Failed to open stream: No such file or directory in /home/smartjasa/public_html/public/index.php on line 34
+[25-Apr-2025 07:50:35 UTC] PHP Fatal error:  Uncaught Error: Failed opening required '/home/smartjasa/public_html/public/./laravel/vendor/autoload.php' (include_path='.:/opt/cpanel/ea-php82/root/usr/share/pear') in /home/smartjasa/public_html/public/index.php:34
+Stack trace:
+#0 {main}
+  thrown in /home/smartjasa/public_html/public/index.php on line 34
