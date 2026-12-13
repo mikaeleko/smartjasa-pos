@@ -94,8 +94,7 @@
                 <strong><i class="fa fa-exclamation-circle" data-toggle="tooltip" data-placement="bottom"
                         title='If you do not run this seeder, you will not be able to use the system.'></i>
                     Seeder dose not run.</strong> Please run <code class="text-danger">php artisan migrate:fresh
-                    --seed</code> or <a href="{{ route('seeder.run.index') }}" class="btn btn-sm common-btn"> Click
-                    here</a>
+                    --seed</code> from the server terminal (this erases all data).
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"
                     id="closeAlert"></button>
             </div>

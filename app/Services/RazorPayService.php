@@ -13,7 +13,9 @@ class RazorPayService
             $api = new Api($config->key, $config->secret);
             $paymentId = $request->token_id;
             $payment = $api->payment->fetch($paymentId);
-            if ($payment->status === 'authorized' && !$payment->captured) {
+            if ($payment->status === 'authorized' && !$payment->captured
+                && (int) $payment->amount === (int) round($request->paid_amount * 100)
+                && $payment->currency === 'INR') {
 
                 $captureResponse = $api->payment->fetch($paymentId)
                                  ->capture(['amount' => $payment->amount]);

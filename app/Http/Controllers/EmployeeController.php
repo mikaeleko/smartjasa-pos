@@ -45,7 +45,8 @@ class EmployeeController extends Controller
             'department_id' => 'required|exists:departments,id',
         ]);
 
-        if (Role::findByName(lcfirst($request->role_name))->permissions->isEmpty()) {
+        $role = $this->ownRole($request->role_name);
+        if ($role->permissions->isEmpty()) {
             return back()->with('error', 'Please assign role permission!');
         }
         $request['email_verified_at'] = now();
@@ -59,12 +60,13 @@ class EmployeeController extends Controller
 
         EmployeeRepository::storeByRequest($request, $user);
 
-        $user->assignRole(Str::lower($request->role_name));
+        $user->assignRole($role);
         return to_route('employee.index')->with('success', 'Employee is create successfully!');
     }
 
     public function edit(Employee $employee)
     {
+        $this->ensureOwnEmployee($employee);
         $roles = RolesRepository::query()->whereNotIn('name', ['store'])->where('shop_id', $this->mainShop()->id)->orderByDesc('id')->get();
         $departments = DepartmentRepository::query()->where('shop_id', $this->mainShop()->id)->orderByDesc('id')->get();
         return view('employee.edit', compact('roles', 'employee', 'departments'));
@@ -72,6 +74,8 @@ class EmployeeController extends Controller
 
     public function update(Request $request, Employee $employee)
     {
+        $this->ensureOwnEmployee($employee);
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,' . $employee->user->id,
@@ -81,18 +85,30 @@ class EmployeeController extends Controller
             'department_id' => 'required|exists:departments,id',
         ]);
 
-        if (Role::findByName(lcfirst($request->role_name))->permissions->isEmpty()) {
+        $role = $this->ownRole($request->role_name);
+        if ($role->permissions->isEmpty()) {
             return back()->with('error', 'Please assign role permission!');
         }
         UserRepository::userUpdate($request, $employee->user);
 
         EmployeeRepository::updateByRequest($request, $employee);
-        $employee->user->assignRole(Str::lower($request->role_name));
+        $employee->user->syncRoles($role);
         return back()->with('success', 'Employee is update successfully!');
     }
     public function destroy(Employee $employee)
     {
+        $this->ensureOwnEmployee($employee);
         $employee->delete();
         return back()->with('success', 'Employee is deleted successfully!');
+    }
+
+    private function ownRole(string $name): Role
+    {
+        return Role::where('shop_id', $this->mainShop()->id)->where('name', $name)->firstOrFail();
+    }
+
+    private function ensureOwnEmployee(Employee $employee): void
+    {
+        abort_unless($employee->shop_id == $this->mainShop()->id, 403);
     }
 }

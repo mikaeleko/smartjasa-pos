@@ -72,13 +72,18 @@ class PaymentGatewayController extends Controller
 
     public function process(Request $request, SubscriptionRequest $subscriptionRequest)
     {
+        abort_unless($subscriptionRequest->user_id == auth()->id(), 403);
+
         try {
             $paymentGateway = PaymentGateway::where('name', $request->payment_method)->where('shop_id', null)->first();
             $config = json_decode($paymentGateway->config);
             $request['paid_amount'] = $subscriptionRequest->subscription->price ??  null;
             $request['description'] = $subscriptionRequest->subscription->description ?? null;
             $request['mode'] = $paymentGateway->mode ?? null;
-            $this->{$request->payment_method . 'Service'}->paymentProcess($request, $config);
+            if (!in_array($request->payment_method, ['stripe', 'paypal', 'paystack', 'razorpay'], true)
+                || $this->{$request->payment_method . 'Service'}->paymentProcess($request, $config, $paymentGateway->mode) !== true) {
+                throw new Exception('Payment could not be verified');
+            }
             $shopSubscription = ShopSubscriptionRepository::query()->where([
                 'is_current' => IsHas::YES->value,
                 'shop_id'=> $this->mainShop()->id

@@ -53,8 +53,6 @@ class UserRepository extends Repository
             'phone' => $request->phone
         ]);
 
-        $user->assignRole($request->role_name);
-
         if ($request->password) {
             self::update($user, [
                 'password' => bcrypt($request->password),

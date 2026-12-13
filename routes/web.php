@@ -419,7 +419,6 @@ Route::middleware(['auth', 'check_permission'])->group(function () {
     });
 });
 Route::controller(ManualInstallController::class)->group(function () {
-    Route::get('/seeder-run', 'seederRun')->name('seeder.run.index');
     Route::get('/storage-install', 'storageInstall')->name('storage.install.index');
 });
 // Change Language

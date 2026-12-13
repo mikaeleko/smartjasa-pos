@@ -20,7 +20,7 @@ class UserController extends Controller
         if (app()->environment('local')) {
             return back()->with('error', 'This section is not available for demo version!');
         }
-        UserRepository::updateByRequest($request, $user);
+        UserRepository::updateByRequest($request, auth()->user());
         return back()->with('success', 'Profile is updated successfully!');
     }
 
@@ -31,7 +31,7 @@ class UserController extends Controller
         }
         $credentials = ['email' => auth()->user()->email, 'password' => $request->current_password];
         if (Auth::attempt($credentials)) {
-            UserRepository::updateByPassword($request, $user);
+            UserRepository::updateByPassword($request, auth()->user());
             return back()->with('success', 'Password updated successfully!');
         }
 

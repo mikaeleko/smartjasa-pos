@@ -23,6 +23,7 @@ class RoleController extends Controller
     }
     public function update(RoleRequest $request, Role $role)
     {
+        $this->ensureOwnRole($role);
         RolesRepository::updateByRequest($request, $role);
         return back()->with('success', 'Role is updated successfully!');
     }
@@ -30,6 +31,7 @@ class RoleController extends Controller
     public function permission($id)
     {
         $role = RolesRepository::find($id);
+        $this->ensureOwnRole($role);
         $rolePermissions = Role::findByName($role->name)->permissions->pluck('name')->toArray();
         $permissions = Permission::all();
         return view('role.permission', compact('role', 'permissions', 'rolePermissions'));
@@ -37,6 +39,8 @@ class RoleController extends Controller
 
     public function setPermission(Request $request, Role $role)
     {
+        $this->ensureOwnRole($role);
+
         $request->validate([
             'permission' => 'required|array',
         ]);
@@ -90,7 +94,15 @@ class RoleController extends Controller
             $permissions[] = $key;
         }
 
-        $role->syncPermissions($permissions);
+        // Hanya boleh memberikan permission yang dimiliki sendiri
+        $ownPermissions = auth()->user()->getAllPermissions()->pluck('name')->all();
+        $role->syncPermissions(array_values(array_unique(array_intersect($permissions, $ownPermissions))));
         return back()->with('success', 'Permission is updated successfully');
+    }
+
+    /** Role global atau milik toko lain tidak boleh diubah. */
+    private function ensureOwnRole($role): void
+    {
+        abort_unless($role && $role->shop_id && $role->shop_id == $this->mainShop()?->id, 403);
     }
 }

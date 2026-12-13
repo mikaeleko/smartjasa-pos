@@ -6,11 +6,8 @@ class PayfastService
 {
     public function paymentProcess($request, $config)
     {
-        if($request->token_id !=null ):
-            return true;
-        else:
-            return false;
-        endif;
+        // Token dari browser bukan bukti bayar. Ditolak sampai verifikasi ITN PayFast dibuat.
+        return false;
     }
 
     function generateSignature($data, $passPhrase = null)

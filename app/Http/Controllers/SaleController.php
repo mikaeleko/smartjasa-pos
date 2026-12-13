@@ -124,6 +124,16 @@ class SaleController extends Controller
                 }
             }
         }
+        if($request->payment_method != 'cash' && $request->payment_method != '' && $request->payment_method != 'orangepay'):
+            if (!$this->gatewayPaymentSucceeded($request)) {
+                return $this->json('payment is not completed', [], 422);
+            }
+        endif;
+        if($request->payment_method == 'orangepay'):
+            if ($this->orangeMoneyPaymentprocess($request) !== true):
+                return $this->json('payment is not completed', [], 422);
+            endif;
+        endif;
         if ($request->sale_id) {
             $draftSales = SaleRepository::find($request->sale_id);
             foreach ($draftSales->productSales as $draftProduct) {
@@ -132,18 +142,6 @@ class SaleController extends Controller
             $draftSales->productSales()->delete();
             $draftSales->delete();
         }
-        if($request->payment_method != 'cash' && $request->payment_method != '' && $request->payment_method != 'orangepay'):
-            $shop = Shop::where('user_id', auth()->user()->id)->first();
-            $paymentGateway = PaymentGateway::where('name', $request->payment_method)->where('shop_id', $shop->id)->first();
-            $config = json_decode($paymentGateway->config);
-            $this->{$request->payment_method . 'Service'}->paymentProcess($request, $config);
-        endif;
-        if($request->payment_method == 'orangepay'):
-            $response = $this->orangeMoneyPaymentprocess($request);
-            if($response == false):
-                return $this->json('payment is not completed', [], 422);
-            endif;
-        endif;
         if ($request->product_serial_numbers) {
             PurchaseProductSerialNumberRepository::query()->whereIn('id', $request->product_serial_numbers)->update(['selling_status' => 1]);
         }
@@ -156,6 +154,27 @@ class SaleController extends Controller
         return $this->json($message, [
             'sale' => SaleResource::make($sale),
         ]);
+    }
+
+    private function gatewayPaymentSucceeded($request): bool
+    {
+        $method = $request->payment_method;
+        if (!in_array($method, ['stripe', 'paypal', 'paystack', 'razorpay', 'payfast'], true)) {
+            return false;
+        }
+
+        try {
+            $shop = $this->mainShop();
+            $gateway = PaymentGateway::where('name', $method)->where('shop_id', $shop->id)->first();
+            if (!$gateway) {
+                return false;
+            }
+
+            return $this->{$method . 'Service'}->paymentProcess($request, json_decode($gateway->config), $gateway->mode) === true;
+        } catch (\Throwable $e) {
+            report($e);
+            return false;
+        }
     }
 
     public function paymentNotify(Request $request)
@@ -183,16 +202,16 @@ class SaleController extends Controller
         $paymentGateway = PaymentGateway::where('name', $request->payment_method)->where('shop_id', $shop->id)->first();
         $orangePay = json_decode($paymentGateway->config);
         if (!$orangePay) {
-            return back()->withError('Orange money payment gateway not configured please contact to the admin');
+            return false;
         }
         $orangeMoney = new OrangeMoney($orangePay->client_id, $orangePay->client_secret);
-        $responseOtp = $orangeMoney->getOtp($request>pin_code, $request->phone_number, $orangePay);
+        $responseOtp = $orangeMoney->getOtp($request->pin_code, $request->phone_number, $orangePay);
 
         if (!isset($responseOtp['otp'])) {
-            return back()->withError('Invalid pin code or phone number for orange money, please check and try again');
+            return false;
         }
         $response = $orangeMoney->makePayment($orangePay->merchant_code, $request->phone_number, $responseOtp['otp'], $request->paid_amount, $orangePay);
-        if ($response['status'] == 'SUCCESS') {
+        if (($response['status'] ?? null) == 'SUCCESS') {
             return true;
         } else {
             return false;

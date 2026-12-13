@@ -70,11 +70,11 @@ class PosController extends Controller
     public function redirectPayment($request, $sale_id)
     {
         $user = auth()->user();
-        $amount = $request->paid_amount;
+        $amount = round((float) SaleRepository::find($sale_id)->grand_total, 2);
         $redirectUrl = '';
 
         $successUrl = route('payment.success');
-        $cancelUrl  = route('payment.cancel');
+        $cancelUrl  = route('cancel.payment');
 
         $shop = Shop::where('user_id', $user->id)->first();
         if (!$shop) {
@@ -117,11 +117,12 @@ class PosController extends Controller
                         'price_data' => [
                             'currency' => 'USD',
                             'product_data' => ['name' => 'Order Payment'],
-                            'unit_amount' => $amount * 100,
+                            'unit_amount' => (int) round($amount * 100),
                         ],
                         'quantity' => 1,
                     ]],
                     'mode' => 'payment',
+                    'metadata' => ['sale_id' => (string) $sale_id],
                     // 'success_url' => $callbackUrl . '?session_id=' . '{CHECKOUT_SESSION_ID}',
                     'success_url' => $callbackUrl . '&session_id=' .  '{CHECKOUT_SESSION_ID}',
 
@@ -167,8 +168,7 @@ class PosController extends Controller
                             "currency_code" => "USD",
                             "value" => $amount
                         ],
-                        'name'  => $user->name,
-                        'email' => $user->email,
+                        'custom_id' => (string) $sale_id,
                     ]],
                     "application_context" => [
                         "return_url" => $callbackUrl,
@@ -221,8 +221,9 @@ class PosController extends Controller
                 ])->post('https://api.paystack.co/transaction/initialize', [
                     'name'         => $user->name,
                     'email'        => $user->email,
-                    'amount'       => $amount * 100,
+                    'amount'       => (int) round($amount * 100),
                     'currency'     => 'ZAR',
+                    'metadata'     => ['sale_id' => (string) $sale_id],
                     'callback_url' => $callbackUrl,
                     'cancel_url'   => $cancelUrl,
                 ]);
@@ -323,7 +324,7 @@ class PosController extends Controller
                         'currency'     => 'ZAR',
                         'item_name'    => 'Subscription Payment',
                         'return_url'   => $callbackUrl,
-                        'cancel_url'   => route('payment.cancel', ['payment' => 'payfast']),
+                        'cancel_url'   => route('cancel.payment', ['payment' => 'payfast']),
                         'notify_url'   => $callbackUrl,
                     ];
 
@@ -378,157 +379,115 @@ class PosController extends Controller
 
     }
 
+    /**
+     * Kembali dari halaman gateway. Parameter di URL tidak dipercaya: penjualan hanya
+     * ditandai lunas bila gateway sendiri menyatakan transaksi ini lunas, dibuat untuk
+     * penjualan ini, dengan jumlah dan mata uang yang sesuai.
+     */
     public function successPayment(Request $request)
     {
-        $user = $request->input('user');
         $paymentMethod = $request->input('payment');
-        $saleId = $request->input('request') ?? $request->sale_id;
-        $sale = SaleRepository::find($saleId);
+        $sale = SaleRepository::find($request->input('request') ?? $request->input('sale_id'));
+        if (!$sale) {
+            return to_route('cancel.payment');
+        }
+        if ($sale->payment_status == 3) {
+            return to_route('order-payment.success');
+        }
 
-        $shop = Shop::where('user_id', $user)->first();
+        try {
+            $paid = $this->isPaidAtGateway($paymentMethod, $sale, $request);
+        } catch (\Throwable $e) {
+            report($e);
+            $paid = false;
+        }
 
-        $amount = $sale->grand_total;
+        if (!$paid) {
+            return to_route('cancel.payment');
+        }
+
+        $sale->payment_status = 3;
+        $sale->save();
+
+        return to_route('order-payment.success');
+    }
+
+    private function isPaidAtGateway($paymentMethod, $sale, Request $request): bool
+    {
+        // PayFast dan OrangePay: belum ada verifikasi yang sah, jadi tidak pernah otomatis lunas
+        if (!in_array($paymentMethod, ['stripe', 'paypal', 'paystack', 'razorpay'], true)) {
+            return false;
+        }
+
+        $config = $this->getPaymentGatewayConfigs($sale->shop_id, $paymentMethod);
+        if (!$config) {
+            return false;
+        }
+
+        $saleId = (string) $sale->id;
+        $amount = round((float) $sale->grand_total, 2);
+        $minorAmount = (int) round($amount * 100);
 
         switch ($paymentMethod) {
             case 'stripe':
-                $gatewayConfigs = $this->getPaymentGatewayConfigs($shop,'stripe');
+                \Stripe\Stripe::setApiKey($config['secret_key']);
+                $session = \Stripe\Checkout\Session::retrieve((string) $request->input('session_id'));
 
-                \Stripe\Stripe::setApiKey($gatewayConfigs['secret_key']);
-
-                $sessionId = $request->input('session_id');
-
-                $session = \Stripe\Checkout\Session::retrieve($sessionId);
-
-                if ($session->payment_status === 'paid') {
-                    $sale->payment_status = 3;
-                    $sale->save();
-                    return to_route('order-payment.success');
-                }
-                return to_route('payment.cancel');
+                return $session->payment_status === 'paid'
+                    && (string) ($session->metadata->sale_id ?? '') === $saleId
+                    && (int) $session->amount_total === $minorAmount
+                    && strtolower($session->currency) === 'usd';
 
             case 'paypal':
-                $paymentId = $request->input('paymentId');
-                $payerId = $request->input('PayerID');
-
-                $gatewayConfigs = $this->getPaymentGatewayConfigs($shop,'paypal');
-                $paypalClientId = $gatewayConfigs['client_id'];
-                $paypalSecret = $gatewayConfigs['client_secret'];
-
-                $ch = curl_init();
-                curl_setopt($ch, CURLOPT_URL, "https://api-m.sandbox.paypal.com/v1/oauth2/token");
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-                curl_setopt($ch, CURLOPT_POST, 1);
-                curl_setopt($ch, CURLOPT_POSTFIELDS, "grant_type=client_credentials");
-                curl_setopt($ch, CURLOPT_USERPWD, $paypalClientId . ":" . $paypalSecret);
-                curl_setopt($ch, CURLOPT_HTTPHEADER, ["Accept: application/json", "Accept-Language: en_US"]);
-
-                $response = curl_exec($ch);
-                $accessToken = json_decode($response)->access_token;
-                curl_close($ch);
-
-                $ch = curl_init("https://api-m.sandbox.paypal.com/v2/checkout/orders/$paymentId");
-                curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-                curl_setopt($ch, CURLOPT_HTTPHEADER, [
-                    "Content-Type: application/json",
-                    "Authorization: Bearer $accessToken"
-                ]);
-
-                $response = curl_exec($ch);
-                $order = json_decode($response);
-                curl_close($ch);
-
-                if ($order->status === 'COMPLETED') {
-                    $sale->payment_status = 3;
-                    $sale->save();
-                    return to_route('order-payment.success');
+                $orderId = (string) $request->input('token');
+                if (!preg_match('/^[A-Za-z0-9-]+$/', $orderId)) {
+                    return false;
                 }
-                return to_route('payment.cancel');
+                $baseUrl = 'https://api-m.sandbox.paypal.com';
+                $accessToken = Http::withBasicAuth($config['client_id'], $config['client_secret'])
+                    ->asForm()
+                    ->post("$baseUrl/v1/oauth2/token", ['grant_type' => 'client_credentials'])
+                    ->json('access_token');
+
+                $order = Http::withToken($accessToken)->get("$baseUrl/v2/checkout/orders/$orderId")->json();
+                if (($order['purchase_units'][0]['custom_id'] ?? null) !== $saleId) {
+                    return false;
+                }
+                if (($order['status'] ?? null) === 'APPROVED') {
+                    $order = Http::withToken($accessToken)
+                        ->withBody('{}', 'application/json')
+                        ->post("$baseUrl/v2/checkout/orders/$orderId/capture")
+                        ->json();
+                }
+                $capture = $order['purchase_units'][0]['payments']['captures'][0] ?? null;
+
+                return ($order['status'] ?? null) === 'COMPLETED'
+                    && ($capture['status'] ?? null) === 'COMPLETED'
+                    && ($capture['amount']['currency_code'] ?? null) === 'USD'
+                    && (int) round(($capture['amount']['value'] ?? 0) * 100) === $minorAmount;
 
             case 'paystack':
-                $paystackReference = $request->input('reference');
-                $gatewayConfigs = $this->getPaymentGatewayConfigs($shop, 'paystack');
-                $paystackSecretKey = $gatewayConfigs['secret_key'];
-                $response = Http::withHeaders([
-                    'Authorization' => 'Bearer ' . $paystackSecretKey
-                ])->get("https://api.paystack.co/transaction/verify/$paystackReference");
+                $reference = rawurlencode((string) $request->input('reference'));
+                $data = Http::withToken($config['secret_key'])
+                    ->get("https://api.paystack.co/transaction/verify/$reference")
+                    ->json('data');
 
-                $paystackResponse = $response->json();
+                return ($data['status'] ?? null) === 'success'
+                    && (string) ($data['metadata']['sale_id'] ?? '') === $saleId
+                    && (int) ($data['amount'] ?? 0) === $minorAmount
+                    && ($data['currency'] ?? null) === 'ZAR';
 
-
-                if ($paystackResponse['data']['status'] === 'success') {
-                    $sale->payment_status = 3;
-                    $sale->save();
-                    return to_route('order-payment.success');
-                }
-                return to_route('payment.cancel');
             case 'razorpay':
-                $razorpayPaymentId = $request->input('payment_id');
-
-                $gatewayConfigs = $this->getPaymentGatewayConfigs($shop, 'razorpay');
-                $razorpayKey = $gatewayConfigs['key'];
-                $razorpaySecretKey = $gatewayConfigs['secret'];
-
-                $api = new Api($razorpayKey, $razorpaySecretKey);
-
-                $payment = $api->payment->fetch($razorpayPaymentId);
-
-                if ($payment->status === 'captured') {
-
-                    $sale->payment_status = 3;
-                    $sale->save();
-                    return to_route('order-payment.success');
+                $api = new Api($config['key'], $config['secret']);
+                $payment = $api->payment->fetch((string) $request->input('payment_id'));
+                if ($payment->status !== 'captured' || (int) $payment->amount !== $minorAmount || $payment->currency !== 'INR') {
+                    return false;
                 }
-                return to_route('payment.cancel');
 
-
-            case 'payfast':
-                $payfastPaymentId = $request->input('pf_payment_id');
-                $paymentStatus = $request->input('payment_status');
-                $signature = $request->input('signature');
-                $gatewayConfigs = $this->getPaymentGatewayConfigs($shop, 'payfast');
-                $paymentStatus = $this->verifyPayFastPayment($saleId, $gatewayConfigs);
-
-                if ($paymentStatus == 'success') {
-                    $sale->payment_status = 3;
-                    $sale->save();
-                    return to_route('order-payment.success');
-                }
-                return to_route('payment.cancel');
-
-            case 'orangepay':
-                $orangePayTransactionId = $request->input('transaction_id');
-                $orangePayStatus = $request->input('status');
-                $orangePaySignature = $request->input('signature');
-
-                if (strtolower($orangePayStatus) === 'success' && !empty($orangePayTransactionId)) {
-                    $sale->payment_status = 3;
-                    $sale->save();
-                    return to_route('order-payment.success');
-                }
-                return to_route('payment.cancel');
-            default:
-                return response()->json(['status' => 'error', 'message' => 'Invalid payment method'], 400);
+                return $api->order->fetch($payment->order_id)->receipt === 'sale-' . $saleId;
         }
-    }
 
-
-    public function verifyPayFastPayment($sale_id, $gatewayConfigs)
-    {
-        $paymentUrl = 'https://sandbox.payfast.co.za/eng/query/validate';
-        $queryData = [
-            'merchant_id'  => $gatewayConfigs['merchant_id'],
-            'merchant_key' => $gatewayConfigs['merchant_key'],
-            'sale_id'      => $sale_id,
-            'signature'    => md5($gatewayConfigs['merchant_id'] . $gatewayConfigs['merchant_key'] . $sale_id),
-        ];
-
-        $response = Http::asForm()->post($paymentUrl, $queryData);
-
-        if ($response->successful()) {
-            return 'success';
-        } else {
-            return 'failed';
-        }
+        return false;
     }
 
 
@@ -563,15 +522,14 @@ class PosController extends Controller
         return $path;
     }
 
-    private function getPaymentGatewayConfigs($shop, $payment_method)
+    private function getPaymentGatewayConfigs($shopId, $payment_method)
     {
-        $paymentGateways = PaymentGateway::where('shop_id', $shop->id)->where('name', $payment_method)
-                            ->where('is_active', 1)
-                            ->first();
-        $config = json_decode($paymentGateways->config, true);
+        $gateway = PaymentGateway::where('shop_id', $shopId)
+            ->where('name', $payment_method)
+            ->where('is_active', 1)
+            ->first();
 
-
-        return $config;
+        return $gateway ? json_decode($gateway->config, true) : null;
     }
 
     public function razorpay(Request $request)
@@ -592,15 +550,21 @@ class PosController extends Controller
 
     public function razorpayOrder(Request $request)
     {
-        $saleId = $request->sale_id;
-        $userId = $request->user_id;
-        $amount = $request->amount;
+        $sale = SaleRepository::find($request->sale_id);
+        if (!$sale || $sale->payment_status == 3) {
+            return response()->json(['status' => 'error', 'message' => 'Invalid sale'], 422);
+        }
+        $saleId = $sale->id;
+        $userId = $sale->created_by;
+        $amount = round((float) $sale->grand_total, 2);
 
         $successUrl = route('payment.success');
-        $cancelUrl  = route('payment.cancel');
+        $cancelUrl  = route('cancel.payment');
 
-        $shop = Shop::where('user_id', $userId)->first();
-        $gatewayConfigs = $this->getPaymentGatewayConfigs($shop, 'razorpay');
+        $gatewayConfigs = $this->getPaymentGatewayConfigs($sale->shop_id, 'razorpay');
+        if (!$gatewayConfigs) {
+            return response()->json(['status' => 'error', 'message' => 'Razorpay credentials not found'], 400);
+        }
 
         $razorpayKeyId     = $gatewayConfigs['key'];
         $razorpaySecretKey = $gatewayConfigs['secret'];
@@ -615,8 +579,8 @@ class PosController extends Controller
 
 
         $orderData = [
-            'receipt'         => uniqid(),
-            'amount'          => $amount * 100,
+            'receipt'         => 'sale-' . $saleId,
+            'amount'          => (int) round($amount * 100),
             'currency'        => 'INR',
             'payment_capture' => 1,
         ];

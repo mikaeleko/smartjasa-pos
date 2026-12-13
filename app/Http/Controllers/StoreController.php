@@ -43,11 +43,13 @@ class StoreController extends Controller
 
     public function edit(Store $store)
     {
+        abort_unless($store->shop_id == $this->mainShop()->id, 403);
         return view('store.edit', compact('store'));
     }
 
     public function update(StoreRequest $request, Store $store)
     {
+        abort_unless($store->shop_id == $this->mainShop()->id, 403);
         StoreRepository::updateByRequest($request, $store);
         UserRepository::updateByRequest($request, $store->user);
         return back()->with('success', 'Store updated successfully');

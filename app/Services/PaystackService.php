@@ -27,7 +27,9 @@ class PaystackService
         curl_close($curl);
         $response = json_decode($response);
 
-        if($response && $response->data->status == 'success'){
+        if($response && ($response->data->status ?? null) === 'success'
+            && (int) $response->data->amount === (int) round($request->paid_amount * 100)
+            && $response->data->currency === 'ZAR'){
             return true;
         }
 

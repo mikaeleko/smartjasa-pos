@@ -23,8 +23,8 @@ class UserProfileUpdateRequest extends FormRequest
     {
         return [
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,' . $this->user?->id,
-            'phone' => 'required|string|max:16|unique:users,phone,' . $this->user?->id,
+            'email' => 'required|email|unique:users,email,' . auth()->id(),
+            'phone' => 'required|string|max:16|unique:users,phone,' . auth()->id(),
             'image' => 'nullable|mimes:jpg,jpeg,png,gif|max:2048',
         ];
     }

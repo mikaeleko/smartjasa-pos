@@ -27,16 +27,10 @@ class PaypalService
         }
     }
 
-    public function paymentProcess($request, $config)
+    public function paymentProcess($request, $config, $mode = 'test')
     {
         try {
-            $shop = Shop::where('user_id', auth()->user()->id)->first();
-            $paymentGateway = PaymentGateway::where('name', $request->payment_method)->where('shop_id', $shop->id)->first();
-            if($paymentGateway->mode == 'live'):
-                $baseUrl =  'https://api-m.paypal.com';
-            else:
-                $baseUrl =  'https://api-m.sandbox.paypal.com';
-            endif;
+            $baseUrl = $mode == 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
 
             $accessToken = $this->getAccessToken($config, $baseUrl);
             $client = new Client();
@@ -48,11 +42,12 @@ class PaypalService
                     'Content-Type'  => 'application/json',
                 ],
             ]);
-            if($response ):
-                return json_decode($response->getBody()->getContents(), true);
-            else:
-                return false;
-            endif;
+            $order = json_decode($response->getBody()->getContents(), true);
+            $amount = $order['purchase_units'][0]['amount'] ?? [];
+
+            return ($order['status'] ?? null) === 'COMPLETED'
+                && ($amount['currency_code'] ?? null) === 'USD'
+                && (int) round(($amount['value'] ?? 0) * 100) === (int) round($request->paid_amount * 100);
         } catch (Exception $e) {
             return false;
         }

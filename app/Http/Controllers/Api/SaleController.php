@@ -102,16 +102,17 @@ class SaleController extends Controller
 
     public function paymentSuccess(Sale $sale)
     {
-        $sale->update([
-            'payment_status' => 3,
-            'type' => 'Sales'
-        ]);
-        return true;
+        // Status lunas hanya diubah oleh verifikasi gateway (PosController::successPayment)
+        abort_unless($sale->shop_id == $this->mainShop()->id, 403);
+        return $sale->payment_status == 3;
     }
 
     public function paymentFailure(Sale $sale)
     {
-        $sale->update(['payment_status' => 2]);
+        abort_unless($sale->shop_id == $this->mainShop()->id, 403);
+        if ($sale->payment_status != 3) {
+            $sale->update(['payment_status' => 2]);
+        }
         return true;
     }
 }

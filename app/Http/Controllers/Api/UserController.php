@@ -7,7 +7,7 @@ use App\Http\Requests\ChangePasswordRequest;
 use App\Http\Requests\UserUpdateRequest;
 use App\Http\Resources\UserResource;
 use App\Repositories\UserRepository;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
@@ -31,8 +31,7 @@ class UserController extends Controller
     public function passwordChange(ChangePasswordRequest $request)
     {
         $user = auth()->user();
-        $credentials = ['email' => $user->email, 'password' => $request->current_password];
-        if (Auth::attempt($credentials)) {
+        if (!Hash::check($request->current_password, $user->password)) {
             return $this->json('Current password does not match', [], 422);
         }
 

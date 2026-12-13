@@ -11,6 +11,8 @@ use App\Repositories\UserRepository;
 use App\Repositories\VerificationRepository;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 
 class UserAuthenticationController extends Controller
@@ -41,6 +43,7 @@ class UserAuthenticationController extends Controller
             return $this->json('Invalid email address!', [], 422);
         }
 
+        VerificationRepository::query()->where('email', $user->email)->delete();
         $varificationCode = VerificationRepository::storeByRequest($user);
         MailSendEvent::dispatch($user, $varificationCode, 'forgot-password');
 
@@ -49,9 +52,25 @@ class UserAuthenticationController extends Controller
 
     public function checkOtp(Request $request)
     {
-        $varificationCode = VerificationRepository::query()->where('email', $request->email)->first();
+        $request->validate([
+            'email' => 'required|email',
+            'otp' => 'required|string',
+        ]);
 
-        if ($varificationCode->code != $request->otp) {
+        // Maksimal 5 percobaan OTP per email dalam 10 menit
+        $limiterKey = 'otp:' . Str::lower($request->email);
+        if (RateLimiter::tooManyAttempts($limiterKey, 5)) {
+            return $this->json('Too many attempts, please try again later!', [], 429);
+        }
+        RateLimiter::hit($limiterKey, 600);
+
+        $varificationCode = VerificationRepository::query()
+            ->where('email', $request->email)
+            ->where('created_at', '>=', Carbon::now()->subMinutes(10))
+            ->latest('id')
+            ->first();
+
+        if (!$varificationCode || !hash_equals((string) $varificationCode->code, (string) $request->otp)) {
             return $this->json('Credential is invalid OTP!', [], 422);
         }
 
@@ -64,9 +83,21 @@ class UserAuthenticationController extends Controller
 
     public function resetPassword(ResetPasswordRequest $request)
     {
-        $varificationCode = VerificationRepository::query()->where('token', $request->token)->first();
-        $user = UserRepository::query()->where('email', $varificationCode->email)->first();
+        $request->validate(['token' => 'required|string']);
+
+        $varificationCode = VerificationRepository::query()
+            ->where('token', $request->token)
+            ->where('updated_at', '>=', Carbon::now()->subMinutes(15))
+            ->first();
+        $user = $varificationCode ? UserRepository::findByEmail($varificationCode->email) : null;
+
+        if (!$user) {
+            return $this->json('Invalid or expired token!', [], 422);
+        }
+
         UserRepository::resetPassword($request, $user);
+        VerificationRepository::query()->where('email', $user->email)->delete();
+
         return $this->json('Your password is changed successfully.');
     }
 
