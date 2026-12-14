@@ -22,7 +22,7 @@ class LanguageController extends Controller
 
     public function store(LanguageRequest $request)
     {
-        $path = base_path('lang/') . $request->name . '.json';
+        $path = lang_path() . '/' . $request->name . '.json';
 
         if (!file_exists($path)) {
             LanguageRepository::storeByRequest($request);
@@ -35,7 +35,7 @@ class LanguageController extends Controller
    
     public function edit(Language $language)
     {
-        $filePath = base_path('lang/') . $language->name . '.json'; // directory
+        $filePath = lang_path() . '/' . $language->name . '.json'; // directory
         if (file_exists($filePath)) {
             $languageData = json_decode(file_get_contents($filePath), true);
 
@@ -47,7 +47,7 @@ class LanguageController extends Controller
 
     public function update(LanguageRequest $request, Language $language)
     {
-        $filePath = base_path('lang/') . $language->name . '.json'; // directory
+        $filePath = lang_path() . '/' . $language->name . '.json'; // directory
 
         if (file_exists($filePath)) {
 
@@ -61,7 +61,7 @@ class LanguageController extends Controller
 
     public function delete(Language $language)
     {
-        $filePath = base_path('lang/') . $language->name . '.json'; // directory
+        $filePath = lang_path() . '/' . $language->name . '.json'; // directory
         if ($language->name != 'en') {
             // unlink($filePath);
             LanguageRepository::delete($language->id);

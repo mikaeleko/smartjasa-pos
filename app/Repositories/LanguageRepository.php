@@ -38,7 +38,7 @@ class LanguageRepository extends Repository
             $thumbnailId = $thumbnail->id;
         }
 
-        $filePath = base_path("lang/$request->name.json");
+        $filePath = lang_path("$request->name.json");
 
         $jsonData = file_get_contents(public_path('web/emptyLanguage.json'));
 

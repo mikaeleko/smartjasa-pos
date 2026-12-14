@@ -15,6 +15,11 @@ $app = new Illuminate\Foundation\Application(
     $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__)
 );
 
+// File bahasa bisa dipindah ke storage permanen (mis. bucket di Cloud Run).
+if ($langPath = $_ENV['LANG_PATH'] ?? getenv('LANG_PATH')) {
+    $app->useLangPath($langPath);
+}
+
 /*
 |--------------------------------------------------------------------------
 | Bind Important Interfaces

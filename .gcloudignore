@@ -1,0 +1,16 @@
+# File yang tidak diunggah ke Cloud Build.
+.git
+.github
+.env
+.env.*
+node_modules/
+vendor/
+deploy/
+firebase-public/
+*.log
+*.sql
+*.zip
+public/24953
+storage/app/**
+storage/logs/**
+public/error_log

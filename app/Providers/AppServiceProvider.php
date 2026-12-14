@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Repositories\GeneralSettingRepository;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,6 +23,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        if (config('app.force_url')) {
+            URL::forceRootUrl(config('app.url'));
+            URL::forceScheme('https');
+        }
         view()->composer('*', function ($view) {
             try {
                 $generalSettings = GeneralSettingRepository::query()->whereNull('shop_id')->latest()->first();

@@ -68,6 +68,12 @@ return [
 
     'asset_url' => env('ASSET_URL'),
 
+    // Dipakai di belakang Firebase Hosting / Cloud Run: paksa semua link memakai APP_URL.
+    'force_url' => env('APP_FORCE_URL', false),
+
+    // '*' bila aplikasi hanya bisa dicapai lewat proxy (Cloud Run).
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

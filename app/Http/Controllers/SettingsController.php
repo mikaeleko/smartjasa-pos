@@ -58,6 +58,10 @@ class SettingsController extends Controller
 
     public function mailSettingsStore(MailSettingRequest $request)
     {
+        // Di Cloud Run tidak ada file .env; email diatur lewat environment variable.
+        if (! is_file(app()->environmentFilePath())) {
+            return back()->with('error', 'Mail settings are managed by server environment variables.');
+        }
         cache()->flush();
         $environmentSet = [
             'MAIL_MAILER' => 'smtp',
@@ -79,26 +83,35 @@ class SettingsController extends Controller
 
     public function databaseBackup()
     {
-        $host = env('DB_HOST');
-        $port = env('DB_PORT');
-        $database = env('DB_DATABASE');
-        $username = env('DB_USERNAME');
-        $password = env('DB_PASSWORD');
+        $connection = config('database.connections.' . config('database.default'));
 
-        // Backup database using mysqldump command
-        $backupFileName = 'backup_' . date('Y-m-d_H-i-s') . '.sql';
         if (!Storage::disk('local')->exists('backups')) {
             Storage::disk('local')->makeDirectory('backups');
         }
-        $backupPath = storage_path('app/backups/' . $backupFileName);
-        $command = "mysqldump -h {$host} -P {$port} -u {$username} -p{$password} {$database} > {$backupPath}";
+        $backupPath = storage_path('app/backups/backup_' . date('Y-m-d_H-i-s') . '.sql');
 
-        exec($command);
+        $target = !empty($connection['unix_socket'])
+            ? '--socket=' . escapeshellarg($connection['unix_socket'])
+            : '-h ' . escapeshellarg($connection['host']) . ' -P ' . escapeshellarg($connection['port']);
 
-        // Store the backup file in storage
-        Storage::disk('local')->put('backups/' . $backupFileName, file_get_contents($backupPath));
+        // Password lewat environment supaya tidak terlihat di daftar proses.
+        putenv('MYSQL_PWD=' . $connection['password']);
+        $command = '"$(command -v mariadb-dump || command -v mysqldump)" ' . $target
+            . ' -u ' . escapeshellarg($connection['username'])
+            . ' --result-file=' . escapeshellarg($backupPath)
+            . ' ' . escapeshellarg($connection['database'])
+            . ' 2>&1';
+        exec($command, $output, $exitCode);
+        putenv('MYSQL_PWD');
 
-        // Return the backup file as a downloadable response
+        if ($exitCode !== 0) {
+            Log::error('Database backup failed: ' . implode(' ', $output));
+            if (is_file($backupPath)) {
+                unlink($backupPath);
+            }
+            return back()->with('error', 'Database backup failed. Please use your hosting backup feature.');
+        }
+
         return response()->download($backupPath)->deleteFileAfterSend(true);
     }
 
@@ -132,6 +145,9 @@ class SettingsController extends Controller
     {
         try {
             $envFile = app()->environmentFilePath();
+            if (! is_file($envFile)) {
+                return false;
+            }
             $str = file_get_contents($envFile);
 
             // Check if the key exists in the .env file

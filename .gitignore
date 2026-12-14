@@ -20,3 +20,5 @@ auth.json
 *.sql
 *.zip
 *.log
+/deploy/env.yaml
+.firebaserc
