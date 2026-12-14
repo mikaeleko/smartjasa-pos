@@ -1,18 +1,24 @@
 # Pasang SmartJasa POS di Google Cloud Run + Firebase Hosting
 
-Alurnya: **domain → Firebase Hosting → Cloud Run (PHP) → Cloud SQL (MySQL) + Cloud Storage (file unggahan)**.
+Alurnya: **domain → Firebase Hosting → Cloud Run (PHP) → TiDB Cloud Starter (database, kompatibel MySQL) + Cloud Storage (file unggahan)**.
 
 Semua perintah dijalankan di **Google Cloud Shell** (tombol `>_` di https://console.cloud.google.com),
 jadi tidak perlu memasang apa pun di komputer. Jalankan satu blok demi satu blok.
 
 ## 0. Sebelum mulai
 
-- Akun Google Cloud dengan **billing aktif** (di Firebase disebut paket Blaze).
-- Biaya: Cloud SQL ditagih terus walau aplikasi tidak dipakai (mesin terkecil kira-kira US$10/bulan,
-  cek di https://cloud.google.com/sql/pricing). Cloud Run, Storage, dan Artifact Registry biasanya kecil
-  untuk pemakaian ringan. Pasang *Budget alert* di menu Billing.
+- Akun Google Cloud dengan **billing aktif** (di Firebase disebut paket Blaze). Cloud Run, Storage, dan
+  Artifact Registry biasanya masih dalam kuota gratis untuk pemakaian ringan. Pasang *Budget alert* di menu Billing.
+- Database memakai **TiDB Cloud Starter** (gratis dalam kuota). Yang perlu diketahui:
+  - Kuota gratis 5 GiB data dan 50 juta Request Unit per bulan. Bila habis, **koneksi baru ditolak**
+    sampai bulan berikutnya.
+  - Backup otomatis hanya disimpan **1 hari**. Buat backup sendiri secara rutin (lihat bagian Backup).
+  - Nomor ID bisa loncat, tidak selalu berurutan.
+  - Aplikasi ini **belum diuji dengan TiDB**. Uji dulu sebelum dipakai berjualan.
 - Dari hosting lama (cPanel), siapkan:
-  1. ekspor database dari phpMyAdmin (file `.sql`),
+  1. backup database dari cPanel → **Backup** → *Download a MySQL Database Backup* (file `.sql.gz`).
+     **Jangan pakai ekspor phpMyAdmin**: format default-nya menambahkan primary key dan AUTO_INCREMENT
+     belakangan, yang tidak didukung TiDB.
   2. isi folder `storage/app/public` (dikompres menjadi zip).
 
 ## 1. Ambil kode
@@ -38,24 +44,30 @@ gcloud config set project $PROJECT_ID
 ## 3. Aktifkan layanan
 
 ```bash
-gcloud services enable run.googleapis.com sqladmin.googleapis.com secretmanager.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com storage.googleapis.com firebasehosting.googleapis.com
+gcloud services enable run.googleapis.com secretmanager.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com storage.googleapis.com firebasehosting.googleapis.com
 ```
 
-## 4. Database (butuh beberapa menit)
+## 4. Database TiDB
 
+1. Daftar di https://tidbcloud.com, lalu buat instance **Starter**. Pilih region **Singapore** bila tersedia.
+   Biarkan *spending limit* 0 supaya tidak ada tagihan.
+2. Buka instance → **Connect** → jenis koneksi **Public** → **Generate Password**.
+   Password hanya tampil sekali; simpan di tempat aman.
+3. Di Cloud Shell, masukkan data dari layar Connect (username berbentuk `xxxxxxxx.root`):
 ```bash
-gcloud sql instances create smartjasa-db --database-version=MYSQL_8_4 --edition=enterprise --tier=db-f1-micro --region=$REGION --backup-start-time=18:00
+read -p "Host: " DBHOST; read -p "Username: " DBUSER
 ```
 ```bash
-gcloud sql databases create smartjasa --instance=smartjasa-db --charset=utf8mb4 --collation=utf8mb4_unicode_ci
-```
-Buat password database (diketik tersembunyi; jangan dikirim ke siapa pun):
-```bash
-read -s -p "Password database baru: " DBPASS; echo
+read -s -p "Password database: " DBPASS; echo
 ```
 ```bash
-gcloud sql users create smartjasa --instance=smartjasa-db --password="$DBPASS"
+export TIDB="mysql -h $DBHOST -P 4000 -u $DBUSER -p --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/ssl/certs/ca-certificates.crt"
+$TIDB -e "CREATE DATABASE smartjasa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 ```
+
+Cloud Run tidak punya alamat IP tetap, jadi aturan firewall TiDB dibiarkan pada bawaannya (semua IP boleh).
+Artinya pengaman database hanya username dan password: pakai password dari tombol **Generate Password**
+dan jangan menyimpannya di GitHub atau chat.
 
 ## 5. Simpan rahasia
 
@@ -78,21 +90,23 @@ gcloud storage buckets create gs://$BUCKET --location=$REGION --uniform-bucket-l
 gcloud iam service-accounts create smartjasa-run
 ```
 ```bash
-gcloud projects add-iam-policy-binding $PROJECT_ID --member=serviceAccount:$SA --role=roles/cloudsql.client
 for s in smartjasa-db-password smartjasa-app-key smartjasa-jwt-secret; do gcloud secrets add-iam-policy-binding $s --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor; done
 gcloud storage buckets add-iam-policy-binding gs://$BUCKET --member=serviceAccount:$SA --role=roles/storage.objectUser
 ```
 
 ## 7. Pindahkan data lama
 
-Unggah `data.sql` dan `public.zip` lewat menu ⋮ → **Upload** di Cloud Shell, lalu:
+Unggah `data.sql.gz` (backup cPanel, ganti namanya) dan `public.zip` lewat menu ⋮ → **Upload** di Cloud Shell.
 
 ```bash
-export SQLSA=$(gcloud sql instances describe smartjasa-db --format='value(serviceAccountEmailAddress)')
-gcloud storage buckets create gs://$PROJECT_ID-import --location=$REGION --public-access-prevention
-gcloud storage buckets add-iam-policy-binding gs://$PROJECT_ID-import --member=serviceAccount:$SQLSA --role=roles/storage.objectViewer
-gcloud storage cp ~/data.sql gs://$PROJECT_ID-import/data.sql
-gcloud sql import sql smartjasa-db gs://$PROJECT_ID-import/data.sql --database=smartjasa
+gunzip ~/data.sql.gz
+sed -i -e '1{/sandbox mode/d}' -e 's/utf8mb4_uca1400_ai_ci/utf8mb4_unicode_ci/g' ~/data.sql
+```
+```bash
+$TIDB smartjasa < ~/data.sql
+```
+```bash
+$TIDB smartjasa -e "SHOW TABLES"
 ```
 ```bash
 mkdir -p ~/upload && unzip -o ~/public.zip -d ~/upload
@@ -104,11 +118,10 @@ gcloud storage cp -r ~/upload/* gs://$BUCKET/public/
 ```
 Setelah selesai, hapus salinan data pelanggan:
 ```bash
-gcloud storage rm -r gs://$PROJECT_ID-import && rm -rf ~/data.sql ~/public.zip ~/upload
+rm -rf ~/data.sql ~/public.zip ~/upload
 ```
 
-Bila impor gagal (misalnya database lama MariaDB memakai collation yang tidak dikenal MySQL),
-kirim pesan errornya (tanpa data pelanggan).
+Bila impor gagal, kirim pesan errornya (tanpa data pelanggan).
 
 **Tidak punya database lama?** Jangan jalankan `db:seed` sembarangan: seeder membuat akun contoh
 dengan password yang mudah ditebak, dan perlu paket pengembangan yang tidak ada di image ini.
@@ -132,7 +145,7 @@ cp deploy/env.yaml.example deploy/env.yaml && sed -i "s/PROJECT_ID/$PROJECT_ID/g
 ```bash
 cloudshell edit deploy/env.yaml
 ```
-Isi bagian email. Password email disimpan terpisah (lewati bila belum pakai email):
+Isi `DB_HOST` dan `DB_USERNAME` sesuai layar Connect TiDB, lalu bagian email. Password email disimpan terpisah (lewati bila belum pakai email):
 ```bash
 read -s -p "Password SMTP: " MAILPASS; echo
 printf '%s' "$MAILPASS" | gcloud secrets create smartjasa-mail-password --data-file=-; unset MAILPASS
@@ -152,13 +165,13 @@ export SECRETS=$SECRETS,MAIL_PASSWORD=smartjasa-mail-password:latest
 Menambah tabel `sessions`, `cache`, `cache_locks` (dan migrasi lain yang belum jalan).
 
 ```bash
-gcloud run jobs deploy smartjasa-migrate --image=$IMAGE --region=$REGION --service-account=$SA --set-cloudsql-instances=$PROJECT_ID:$REGION:smartjasa-db --env-vars-file=deploy/env.yaml --set-secrets=$SECRETS --command=php --args=artisan,migrate,--force --execute-now --wait
+gcloud run jobs deploy smartjasa-migrate --image=$IMAGE --region=$REGION --service-account=$SA --env-vars-file=deploy/env.yaml --set-secrets=$SECRETS --command=php --args=artisan,migrate,--force --execute-now --wait
 ```
 
 ## 11. Jalankan aplikasi di Cloud Run
 
 ```bash
-gcloud run deploy smartjasa-pos --image=$IMAGE --region=$REGION --service-account=$SA --allow-unauthenticated --execution-environment=gen2 --memory=512Mi --concurrency=20 --max-instances=3 --add-cloudsql-instances=$PROJECT_ID:$REGION:smartjasa-db --env-vars-file=deploy/env.yaml --set-secrets=$SECRETS --add-volume='mount-path=/var/www/html/storage/app,type=cloud-storage,bucket='$BUCKET',mount-options="uid=33;gid=33;implicit-dirs"'
+gcloud run deploy smartjasa-pos --image=$IMAGE --region=$REGION --service-account=$SA --allow-unauthenticated --execution-environment=gen2 --memory=512Mi --concurrency=20 --max-instances=3 --env-vars-file=deploy/env.yaml --set-secrets=$SECRETS --add-volume='mount-path=/var/www/html/storage/app,type=cloud-storage,bucket='$BUCKET',mount-options="uid=33;gid=33;implicit-dirs"'
 ```
 
 ## 12. Firebase Hosting
@@ -181,13 +194,19 @@ Ubah juga `APP_URL` di `deploy/env.yaml`, supaya tidak tertimpa saat deploy beri
 
 ## 13. Periksa
 
-- [ ] Login, buka POS, buat satu transaksi tunai.
+- [ ] Login, buka POS, buat satu transaksi tunai. Cek stok, laporan, pembelian, dan retur juga (TiDB belum diuji).
 - [ ] Unggah gambar produk, lalu muat ulang halaman.
 - [ ] **Ganti password semua akun**, terutama super admin dan akun contoh.
 - [ ] Coba login dari aplikasi mobile (bila dipakai).
 - [ ] Arahkan webhook/callback payment gateway ke domain baru.
 
 Log error: Cloud Console → Cloud Run → smartjasa-pos → **Logs**.
+
+## Backup database
+
+Lakukan minimal seminggu sekali: TiDB console → instance → **Data** → **Import** → **Export Data to** →
+**Local File**, format SQL. File diunduh dengan perintah `ticloud` yang ditampilkan di detail tugas
+(perlu TiDB Cloud CLI) dan harus diambil dalam 2 hari. Simpan di luar TiDB.
 
 ## Memperbarui aplikasi
 
@@ -205,5 +224,5 @@ gcloud run services update smartjasa-pos --image=$IMAGE --region=$REGION
 - Permintaan yang lebih lama dari 60 detik diputus oleh Firebase Hosting.
 - Ukuran unggahan maksimal 20 MB.
 - File bahasa disimpan di bucket. Terjemahan baru dari pembaruan kode tidak otomatis tergabung.
-- Tombol backup database mungkin gagal; backup harian Cloud SQL (langkah 4) adalah cadangan utama.
+- Tombol backup database di aplikasi kemungkinan gagal dengan TiDB; pakai cara di bagian Backup.
 - Laravel 10 dan paket-paket lama masih perlu diperbarui; pemindahan hosting tidak mengubahnya.
